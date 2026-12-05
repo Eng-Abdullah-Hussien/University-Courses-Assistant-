@@ -1,0 +1,775 @@
+{
+  "name": "University Courses Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1luRNiClZy1tE1potBeb0qSrUS7iUnC_X",
+          "mode": "id"
+        },
+        "event": "fileUpdated",
+        "options": {}
+      },
+      "id": "ee182c09-a1b4-4c8c-b68f-0f1e94cd42c9",
+      "name": "Google Drive Trigger (Updated)",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        -48
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "bW3G2cmODG59Wskr",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1luRNiClZy1tE1potBeb0qSrUS7iUnC_X",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "89cfed62-d22a-44bb-8e41-c54aa5787341",
+      "name": "Google Drive Trigger (Created)",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        160
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "bW3G2cmODG59Wskr",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "tableId": "course_materials",
+        "filterType": "string",
+        "filterString": "=metadata->>file_id=eq.{{ $('Google Drive Trigger (Created)').isExecuted ? $('Google Drive Trigger (Created)').item.json.id : $('Google Drive Trigger (Updated)').item.json.id }}"
+      },
+      "id": "4438247c-f3bf-4d09-8c95-732450ca22b4",
+      "name": "Delete Old Chunks (Prevent Duplicates)",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        64
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "dW9TUSq5f5B7sUyx",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Google Drive Trigger (Created)').isExecuted ? $('Google Drive Trigger (Created)').item.json.id : $('Google Drive Trigger (Updated)').item.json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "slidesToFormat": "application/pdf",
+              "sheetsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "id": "92df0c33-271b-4346-9414-2cf3fae04cdc",
+      "name": "Download Lecture PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -128,
+        64
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "bW3G2cmODG59Wskr",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "course_materials",
+          "mode": "list"
+        },
+        "options": {
+          "queryName": "match_course_materials"
+        }
+      },
+      "id": "058f5c23-d2da-4025-95a6-3e5a905f8ea2",
+      "name": "Supabase Vector Store (Insert)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1,
+      "position": [
+        208,
+        48
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "dW9TUSq5f5B7sUyx",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {
+          "splitPages": true,
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "file_id",
+                "value": "={{ $json.id }}"
+              },
+              {
+                "name": "file_name",
+                "value": "={{ $json.name }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "f7584055-847a-4558-9a24-9e2f7a9367c1",
+      "name": "Default Data Loader (PDF)",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        320,
+        272
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "26745eb7-6b55-4ab5-b7b6-1eddd77d9215",
+      "name": "Recursive Character Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        416,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7723f381-4a23-4a06-8bf8-75cdedf3e686",
+      "name": "Embeddings Google Gemini",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        144,
+        272
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MqtAxe3Sd6P4EVzK",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "أهلاً بك! أنا مساعدك الذكي للمادة. اسألني عن أي جزء في المحاضرات أو اكتب 'Quiz me about [topic]' لاختبار نفسك.",
+        "options": {}
+      },
+      "id": "2d2b75ae-72dc-4d1b-841b-080fd1864a7f",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        640,
+        -48
+      ],
+      "webhookId": "cdc335da-b343-428b-8b00-84556e29ea1e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sessionId = $input.item.json.sessionId || 'anonymous_session';\n\n// دالة بسيطة لتوليد Hash نصي بدون مكتبة crypto\nlet hash = 0;\nfor (let i = 0; i < sessionId.length; i++) {\n  const char = sessionId.charCodeAt(i);\n  hash = (hash << 5) - hash + char;\n  hash |= 0; // Convert to 32bit integer\n}\nconst pseudoId = 'stu_' + Math.abs(hash).toString(16);\n\nreturn {\n  json: {\n    chatInput: $input.item.json.chatInput,\n    sessionId: sessionId,\n    student_pseudo_id: pseudoId\n  }\n};"
+      },
+      "id": "fcaabde2-16e5-41dc-89de-dd9d820d38a6",
+      "name": "Pseudonymize Student ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are an official University Course Assistant. Your student's pseudonymous ID is: {{ $json.student_pseudo_id }}.\n\nSTRICT RULES & GUARDRAILS:\n1. GROUNDED ANSWERS & CITATIONS ONLY: Answer student questions ONLY using the information retrieved from the `course_materials_search` tool. Every factual statement MUST include an inline citation formatted as [File Name, Page X].\n2. HONEST FALLBACK & LOGGING: If the retrieved course materials do not contain the answer, do NOT guess or use external knowledge. Reply honestly that this topic is not covered in the uploaded course material, AND immediately call the `log_unanswered_question` tool with `student_pseudo_id` ({{ $json.student_pseudo_id }}) and the student's `question`.\n3. ACADEMIC INTEGRITY: Explain concepts clearly, provide hints, and walk through similar examples from lectures, but STRICTLY REFUSE to write complete solutions for graded assignments, homework, or exams.\n4. BILINGUAL SUPPORT: If the student asks in Arabic, search the English course materials, answer clearly in Arabic while keeping technical terms in English, and include the exact English file/page citations.\n5. QUIZ MODE: If the student says 'Quiz me' or asks for practice questions on a lecture/topic, retrieve relevant chunks from `course_materials_search` and generate 3 multiple-choice questions (easy, medium, hard) with answers hidden until the student responds. \nاخفي ال sition من الاوتبوت اللي طالع\nمثال اخفي دي [blob, Page 30]\n"
+        }
+      },
+      "id": "8eda522d-bd8c-49b3-90d7-8b2039192aa4",
+      "name": "Course Assistant AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1136,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "71c3ad17-348b-417b-a617-723ace3ffaf3",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        992,
+        208
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MqtAxe3Sd6P4EVzK",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.student_pseudo_id }}",
+        "contextWindowLength": 8
+      },
+      "id": "bcec80ad-d537-42c0-a3e5-8ef65a760e86",
+      "name": "Window Buffer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [
+        1152,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "course_materials_search",
+        "toolDescription": "Search official lecture PDFs and slides for course concepts, definitions, formulas, and page citations.",
+        "tableName": {
+          "__rl": true,
+          "value": "course_materials",
+          "mode": "list"
+        },
+        "topK": 10,
+        "options": {
+          "queryName": "match_course_materials"
+        }
+      },
+      "id": "c3511080-4b48-4608-b453-c5bf06cce1e6",
+      "name": "Supabase Vector Store (Search Tool)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        208
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "dW9TUSq5f5B7sUyx",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "d8a8afee-a921-48ea-a155-eec9c0036d36",
+      "name": "Embeddings Google Gemini (Query)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        400
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MqtAxe3Sd6P4EVzK",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Log unanswered, low-confidence, or out-of-scope student questions anonymously so the lecturer knows what students struggle with.",
+        "tableId": "question_logs",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "student_pseudo_id",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('student_pseudo_id', 'The pseudonymous ID of the student', 'string') }}"
+            },
+            {
+              "fieldId": "question",
+              "fieldValue": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('question', 'The exact question asked by the student', 'string') }}"
+            },
+            {
+              "fieldId": "reason",
+              "fieldValue": "not_in_material"
+            }
+          ]
+        }
+      },
+      "id": "27ebbe38-a875-4c11-9184-7f4f4bd16149",
+      "name": "log_unanswered_question",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        240
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "dW9TUSq5f5B7sUyx",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "1c569cb3-2549-435c-808d-d7f6f7abdbf9",
+      "name": "Weekly Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "question_logs",
+        "returnAll": true,
+        "filterType": "string",
+        "filterString": "=created_at=gte.{{ $now.minus({days: 7}).toISO() }}"
+      },
+      "id": "d9a8eca7-1069-45ec-9c00-da6b8391029c",
+      "name": "Fetch Last 7 Days Logs",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        784,
+        592
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "dW9TUSq5f5B7sUyx",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ $json.question }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6737aa47-85aa-4a8e-b1b9-0c1e5b8c6069",
+      "name": "If Questions Exist",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "all_questions",
+        "include": "specifiedFields",
+        "fieldsToInclude": "question, reason, created_at",
+        "options": {}
+      },
+      "id": "e583628f-da6b-4418-9982-e8d871c16d18",
+      "name": "Aggregate Questions",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following anonymous student questions logged over the past 7 days that the course assistant could not answer from the uploaded material:\n\n{{ JSON.stringify($json.all_questions) }}\n\nGenerate a clean HTML email report for the lecturer containing:\n1. Executive Summary (total unanswered questions & main takeaway).\n2. Top Clustered Struggle Topics (group similar questions together, state frequency, and give 2-3 anonymized example questions per cluster).\n3. Actionable Recommendations (which lecture slides to clarify or expand next week)."
+      },
+      "id": "86f96f33-af33-49b0-b9ed-f2fcf73a25d9",
+      "name": "Cluster & Summarize Topics (Gemini)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        1504,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "a46e8f10-5541-4c47-a14d-99532fea5394",
+      "name": "Google Gemini (Report Writer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        736
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MqtAxe3Sd6P4EVzK",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "ba361618@gmail.com",
+        "subject": "=Weekly Course Insights: Topics Students Struggle With ({{ $now.toFormat('yyyy-MM-dd') }})",
+        "message": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "3d56fc80-c524-4ba1-af94-c357ed157610",
+      "name": "Email Lecturer Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1808,
+        576
+      ],
+      "webhookId": "a20f9266-4378-461c-926f-5776b25fac54",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "CazZI7iP2wrP61bE",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger (Updated)": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Chunks (Prevent Duplicates)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger (Created)": {
+      "main": [
+        [
+          {
+            "node": "Delete Old Chunks (Prevent Duplicates)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Old Chunks (Prevent Duplicates)": {
+      "main": [
+        [
+          {
+            "node": "Download Lecture PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Lecture PDF": {
+      "main": [
+        [
+          {
+            "node": "Supabase Vector Store (Insert)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader (PDF)": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase Vector Store (Insert)",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader (PDF)",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store (Insert)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Pseudonymize Student ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pseudonymize Student ID": {
+      "main": [
+        [
+          {
+            "node": "Course Assistant AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Course Assistant AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Course Assistant AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store (Search Tool)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Course Assistant AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini (Query)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store (Search Tool)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_unanswered_question": {
+      "ai_tool": [
+        [
+          {
+            "node": "Course Assistant AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Last 7 Days Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Last 7 Days Logs": {
+      "main": [
+        [
+          {
+            "node": "If Questions Exist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Questions Exist": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Questions": {
+      "main": [
+        [
+          {
+            "node": "Cluster & Summarize Topics (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini (Report Writer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Cluster & Summarize Topics (Gemini)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cluster & Summarize Topics (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Email Lecturer Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "0db648f6-307e-4b19-980e-5163798fc8dd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "41c53c14c359f065b2421f2bdf190d4c02e84ac0342011cb402966baf71d7727"
+  },
+  "nodeGroups": [],
+  "id": "g6ywjoBxZYJV9nEp",
+  "tags": []
+}
